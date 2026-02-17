@@ -64,7 +64,7 @@ export class Chat {
   static async findByUserId(userId) {
     // First get all chats for user
     const chatsResult = await pool.query(
-      `SELECT DISTINCT c.*
+      `SELECT c.id, c.type, c.name, c.description, c.avatar_url, c.created_by, c.created_at, c.updated_at
        FROM chats c
        JOIN chat_members cm ON c.id = cm.chat_id
        WHERE cm.user_id = $1

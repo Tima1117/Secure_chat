@@ -32,7 +32,8 @@ export function formatFileSize(bytes: number): string {
   return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
 }
 
-export function getInitials(name: string): string {
+export function getInitials(name: string | null | undefined): string {
+  if (!name) return '??';
   return name
     .split(' ')
     .map(word => word[0])
@@ -41,7 +42,27 @@ export function getInitials(name: string): string {
     .slice(0, 2);
 }
 
-export function truncateText(text: string, maxLength: number): string {
+export function truncateText(text: string | null | undefined, maxLength: number): string {
+  if (!text) return '';
   if (text.length <= maxLength) return text;
   return text.slice(0, maxLength) + '...';
+}
+
+export function getFileUrl(fileName: string | null | undefined): string | undefined {
+  if (!fileName) return undefined;
+  
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+  
+  // If it's already a full URL, return as is
+  if (fileName.startsWith('http://') || fileName.startsWith('https://')) {
+    return fileName;
+  }
+  
+  // Encode path segments but preserve slashes
+  const encodedPath = fileName
+    .split('/')
+    .map(segment => encodeURIComponent(segment))
+    .join('/');
+  
+  return `${API_URL}/api/files/${encodedPath}`;
 }

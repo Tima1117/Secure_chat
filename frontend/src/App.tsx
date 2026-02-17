@@ -41,13 +41,20 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
-  const { loadUser, accessToken } = useAuthStore();
+  const { loadUser } = useAuthStore();
 
   useEffect(() => {
     // Загрузить пользователя при старте приложения, если есть токен
-    if (accessToken) {
-      loadUser();
+    const token = localStorage.getItem('accessToken');
+    if (token) {
+      loadUser().catch((error) => {
+        console.error('Failed to load user:', error);
+        // Clear invalid tokens
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+      });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

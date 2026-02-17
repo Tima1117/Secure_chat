@@ -1,7 +1,7 @@
 import { io, Socket } from 'socket.io-client';
 import type { Message, TypingIndicator, OnlineStatus } from '@/types';
 
-const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:3001';
+const WS_URL = import.meta.env.VITE_WS_URL || 'http://localhost:3001';
 
 class SocketService {
   private socket: Socket | null = null;
@@ -97,6 +97,15 @@ class SocketService {
 
     this.socket.on('user:offline', (data: OnlineStatus) => {
       this.emit('user:offline', data);
+    });
+
+    // Chat events
+    this.socket.on('chat:created', (data: { chat: Chat }) => {
+      this.emit('chat:created', data);
+    });
+
+    this.socket.on('chat:deleted', (data: { chatId: string }) => {
+      this.emit('chat:deleted', data);
     });
   }
 

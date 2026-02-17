@@ -13,6 +13,9 @@ export function initializeSocket(server) {
     },
   });
 
+  // Store io instance globally for access in other modules
+  global.io = io;
+
   // Authentication middleware
   io.use(async (socket, next) => {
     const token = socket.handshake.auth.token;
@@ -38,6 +41,9 @@ export function initializeSocket(server) {
     await redisHelpers.setUserOnline(socket.userId);
     await User.setOnlineStatus(socket.userId, true);
     await redisHelpers.setSession(socket.userId, socket.id);
+
+    // Join user's personal room (for direct notifications)
+    socket.join(`user:${socket.userId}`);
 
     // Join user's chats
     const userChats = await Chat.findByUserId(socket.userId);

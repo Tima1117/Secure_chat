@@ -6,13 +6,15 @@ import { MessageBubble } from './MessageBubble';
 import { MessageInput } from './MessageInput';
 import { Avatar } from './Avatar';
 import { ThemeToggle } from './ThemeToggle';
-import { FiMoreVertical, FiSearch } from 'react-icons/fi';
+import { FiMoreVertical, FiSearch, FiTrash2 } from 'react-icons/fi';
+import toast from 'react-hot-toast';
 import type { Message } from '@/types';
 
 export function ChatWindow() {
-  const { currentChat, messages, typingUsers, sendMessage, addMessage, updateMessage, deleteMessage, addTypingUser, removeTypingUser } = useChatStore();
+  const { currentChat, messages, typingUsers, sendMessage, addMessage, updateMessage, deleteMessage: deleteMsg, addTypingUser, removeTypingUser, deleteChat } = useChatStore();
   const { user } = useAuthStore();
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [showMenu, setShowMenu] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout>();
 
@@ -31,7 +33,7 @@ export function ChatWindow() {
     });
 
     socketService.on('message:deleted', (data: { messageId: string }) => {
-      deleteMessage(data.messageId);
+      deleteMsg(data.messageId);
     });
 
     socketService.on('typing:start', (data) => {
@@ -45,11 +47,11 @@ export function ChatWindow() {
     return () => {
       socketService.off('message:new', addMessage);
       socketService.off('message:edited', updateMessage);
-      socketService.off('message:deleted', deleteMessage);
+      socketService.off('message:deleted', deleteMsg);
       socketService.off('typing:start', addTypingUser);
       socketService.off('typing:stop', removeTypingUser);
     };
-  }, [addMessage, updateMessage, deleteMessage, addTypingUser, removeTypingUser]);
+  }, [addMessage, updateMessage, deleteMsg, addTypingUser, removeTypingUser]);
 
   useEffect(() => {
     scrollToBottom();
@@ -99,9 +101,9 @@ export function ChatWindow() {
     
     if (currentChat.type === 'private') {
       const otherMember = currentChat.members?.find(m => m.id !== user?.id);
-      return otherMember?.display_name || 'Unknown';
+      return otherMember?.display_name || otherMember?.username || 'Пользователь';
     }
-    return currentChat.name || 'Group Chat';
+    return currentChat.name || 'Групповой чат';
   };
 
   const getChatAvatar = (): string | undefined => {
@@ -119,6 +121,20 @@ export function ChatWindow() {
     
     const otherMember = currentChat.members?.find(m => m.id !== user?.id);
     return otherMember?.is_online || false;
+  };
+
+  const handleDeleteChat = async () => {
+    if (!currentChat) return;
+    
+    if (window.confirm('Вы уверены, что хотите удалить этот чат?')) {
+      try {
+        await deleteChat(currentChat.id);
+        toast.success('Чат удален');
+        setShowMenu(false);
+      } catch (error) {
+        toast.error('Не удалось удалить чат');
+      }
+    }
   };
 
   if (!currentChat) {
@@ -169,9 +185,32 @@ export function ChatWindow() {
             <FiSearch className="w-5 h-5 text-gray-600 dark:text-dark-text-secondary" />
           </button>
           <ThemeToggle />
-          <button className="p-2 hover:bg-gray-100 dark:hover:bg-dark-elevated rounded-lg">
-            <FiMoreVertical className="w-5 h-5 text-gray-600 dark:text-dark-text-secondary" />
-          </button>
+          <div className="relative">
+            <button 
+              onClick={() => setShowMenu(!showMenu)}
+              className="p-2 hover:bg-gray-100 dark:hover:bg-dark-elevated rounded-lg"
+            >
+              <FiMoreVertical className="w-5 h-5 text-gray-600 dark:text-dark-text-secondary" />
+            </button>
+            
+            {showMenu && (
+              <>
+                <div 
+                  className="fixed inset-0 z-10" 
+                  onClick={() => setShowMenu(false)}
+                />
+                <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-dark-surface rounded-lg shadow-lg border border-gray-200 dark:border-dark-border z-20">
+                  <button
+                    onClick={handleDeleteChat}
+                    className="w-full px-4 py-2 text-left text-red-600 dark:text-red-400 hover:bg-gray-50 dark:hover:bg-dark-elevated flex items-center gap-2 rounded-lg"
+                  >
+                    <FiTrash2 className="w-4 h-4" />
+                    Удалить чат
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 

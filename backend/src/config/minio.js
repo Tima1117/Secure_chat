@@ -76,6 +76,15 @@ export const minioHelpers = {
       throw error;
     }
   },
+
+  async getFileStream(fileName) {
+    try {
+      return await minioClient.getObject(BUCKET_NAME, fileName);
+    } catch (error) {
+      console.error('Error getting file stream from MinIO:', error);
+      throw error;
+    }
+  },
 };
 
 export default minioClient;

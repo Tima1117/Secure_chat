@@ -33,6 +33,9 @@ interface ChatState {
   deleteMessage: (messageId: string) => void;
   addTypingUser: (data: TypingIndicator) => void;
   removeTypingUser: (chatId: string, userId: string) => void;
+  deleteChat: (chatId: string) => Promise<void>;
+  addChat: (chat: Chat) => void;
+  removeChat: (chatId: string) => void;
   clearError: () => void;
 }
 
@@ -117,17 +120,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   sendMessage: async (data) => {
     try {
-      const tempId = `temp-${Date.now()}`;
-      
-      // Send via socket for real-time delivery
-      socketService.sendMessage({
-        ...data,
-        tempId,
-      });
-
-      // Also send via API for persistence (with file upload if needed)
       if (data.file) {
+        // File messages: send only via API (socket can't handle file uploads)
+        // The backend will emit the socket event after saving
         await messageAPI.sendMessage(data);
+      } else {
+        // Text messages: send via socket for real-time delivery
+        const tempId = `temp-${Date.now()}`;
+        socketService.sendMessage({
+          ...data,
+          tempId,
+        });
       }
     } catch (error: any) {
       set({
@@ -209,6 +212,49 @@ export const useChatStore = create<ChatState>((set, get) => ({
         },
       };
     });
+  },
+
+  deleteChat: async (chatId: string) => {
+    try {
+      await chatAPI.deleteChat(chatId);
+      
+      set((state) => ({
+        chats: state.chats.filter(c => c.id !== chatId),
+        currentChat: state.currentChat?.id === chatId ? null : state.currentChat,
+        messages: {
+          ...state.messages,
+          [chatId]: undefined,
+        },
+      }));
+    } catch (error: any) {
+      set({
+        error: error.response?.data?.error || 'Failed to delete chat',
+      });
+      throw error;
+    }
+  },
+
+  addChat: (chat: Chat) => {
+    set((state) => {
+      // Check if chat already exists
+      const exists = state.chats.some(c => c.id === chat.id);
+      if (exists) return state;
+      
+      return {
+        chats: [chat, ...state.chats],
+      };
+    });
+  },
+
+  removeChat: (chatId: string) => {
+    set((state) => ({
+      chats: state.chats.filter(c => c.id !== chatId),
+      currentChat: state.currentChat?.id === chatId ? null : state.currentChat,
+      messages: {
+        ...state.messages,
+        [chatId]: undefined,
+      },
+    }));
   },
 
   clearError: () => set({ error: null }),

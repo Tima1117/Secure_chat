@@ -18,9 +18,9 @@ export function ChatList() {
   const getChatName = (chat: Chat): string => {
     if (chat.type === 'private') {
       const otherMember = chat.members?.find(m => m.id !== user?.id);
-      return otherMember?.display_name || 'Unknown';
+      return otherMember?.display_name || otherMember?.username || 'Пользователь';
     }
-    return chat.name || 'Group Chat';
+    return chat.name || 'Групповой чат';
   };
 
   const getChatAvatar = (chat: Chat): string | undefined => {

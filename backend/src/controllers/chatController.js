@@ -31,6 +31,14 @@ export const chatController = {
         memberIds,
       });
 
+      // Notify all members about new chat via Socket.io
+      const io = req.app.get('io');
+      if (io) {
+        memberIds.forEach(memberId => {
+          io.to(`user:${memberId}`).emit('chat:created', { chat });
+        });
+      }
+
       res.status(201).json({ chat });
     } catch (error) {
       console.error('Create chat error:', error);
@@ -162,10 +170,29 @@ export const chatController = {
       const { chatId } = req.params;
       const userId = req.user.userId;
 
-      // Check if user is admin/creator
       const chat = await Chat.findById(chatId);
-      if (!chat || chat.created_by !== userId) {
+      if (!chat) {
+        return res.status(404).json({ error: 'Chat not found' });
+      }
+
+      // Check if user is a member
+      const isMember = await Chat.isMember(chatId, userId);
+      if (!isMember) {
         return res.status(403).json({ error: 'Access denied' });
+      }
+
+      // For private chats, any member can delete
+      // For group chats, only creator can delete
+      if (chat.type === 'group' && chat.created_by !== userId) {
+        return res.status(403).json({ error: 'Only creator can delete group chats' });
+      }
+
+      // Notify all members before deletion
+      const io = req.app.get('io');
+      if (io) {
+        chat.members.forEach(member => {
+          io.to(`user:${member.id}`).emit('chat:deleted', { chatId });
+        });
       }
 
       await Chat.delete(chatId);

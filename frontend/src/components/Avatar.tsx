@@ -1,4 +1,5 @@
-import { getInitials } from '@/utils/format';
+import { useState } from 'react';
+import { getInitials, getFileUrl } from '@/utils/format';
 import clsx from 'clsx';
 
 interface AvatarProps {
@@ -24,18 +25,40 @@ const onlineSizeClasses = {
 };
 
 export function Avatar({ src, name, size = 'md', online, className }: AvatarProps) {
+  const [imageError, setImageError] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+
+  const imageUrl = getFileUrl(src);
+  const showImage = imageUrl && !imageError;
+
   return (
     <div className={clsx('relative flex-shrink-0', className)}>
       <div
         className={clsx(
           'rounded-full flex items-center justify-center font-semibold',
           'bg-gradient-to-br from-primary-400 to-primary-600',
-          'text-white',
+          'text-white overflow-hidden',
           sizeClasses[size]
         )}
       >
-        {src ? (
-          <img src={src} alt={name} className="w-full h-full rounded-full object-cover" />
+        {showImage ? (
+          <>
+            {!imageLoaded && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                {getInitials(name)}
+              </div>
+            )}
+            <img 
+              src={imageUrl} 
+              alt={name} 
+              className={clsx(
+                "w-full h-full object-cover",
+                !imageLoaded && "opacity-0"
+              )}
+              onLoad={() => setImageLoaded(true)}
+              onError={() => setImageError(true)}
+            />
+          </>
         ) : (
           getInitials(name)
         )}

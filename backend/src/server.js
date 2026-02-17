@@ -39,8 +39,12 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Rate limiting
 const limiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW) * 60 * 1000 || 15 * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX) || 100,
+  max: parseInt(process.env.RATE_LIMIT_MAX) || 1000, // Увеличено для development
   message: 'Too many requests from this IP, please try again later.',
+  standardHeaders: true,
+  legacyHeaders: false,
+  // Skip rate limiting in development
+  skip: (req) => process.env.NODE_ENV === 'development',
 });
 
 app.use('/api/', limiter);
@@ -48,6 +52,47 @@ app.use('/api/', limiter);
 // Health check
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// File serving endpoint - proxy files from MinIO
+app.get('/api/files/*', async (req, res) => {
+  try {
+    const { minioHelpers } = await import('./config/minio.js');
+    const fileName = req.params[0];
+    
+    if (!fileName) {
+      return res.status(400).json({ error: 'File name required' });
+    }
+
+    const stream = await minioHelpers.getFileStream(fileName);
+    
+    // Set content type based on file extension
+    const ext = fileName.split('.').pop()?.toLowerCase();
+    const contentTypes = {
+      'jpg': 'image/jpeg',
+      'jpeg': 'image/jpeg',
+      'png': 'image/png',
+      'gif': 'image/gif',
+      'webp': 'image/webp',
+      'mp4': 'video/mp4',
+      'webm': 'video/webm',
+      'mp3': 'audio/mpeg',
+      'ogg': 'audio/ogg',
+      'wav': 'audio/wav',
+      'pdf': 'application/pdf',
+    };
+    
+    const contentType = contentTypes[ext || ''] || 'application/octet-stream';
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    // Allow cross-origin access for frontend at different port
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    
+    stream.pipe(res);
+  } catch (error) {
+    console.error('Error serving file:', error.message);
+    res.status(404).json({ error: 'File not found' });
+  }
 });
 
 // API Routes
@@ -89,7 +134,10 @@ async function startServer() {
     await initMinio();
 
     // Initialize Socket.io
-    initializeSocket(server);
+    const io = initializeSocket(server);
+    
+    // Store io instance in app for access in controllers
+    app.set('io', io);
 
     // Start server
     server.listen(PORT, () => {

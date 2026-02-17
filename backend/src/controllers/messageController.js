@@ -47,6 +47,12 @@ export const messageController = {
       // Get full message with sender info
       const fullMessage = await Message.findById(message.id);
 
+      // Emit socket event so all chat members receive the message in real-time
+      const io = req.app.get('io');
+      if (io) {
+        io.to(`chat:${chatId}`).emit('message:new', fullMessage);
+      }
+
       res.status(201).json({ message: fullMessage });
     } catch (error) {
       console.error('Send message error:', error);

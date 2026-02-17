@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { User } from '@/types';
-import { authAPI } from '@/services/api';
+import { authAPI, userAPI } from '@/services/api';
 import { socketService } from '@/services/socket';
 import { CryptoService } from '@/utils/crypto';
 
@@ -41,6 +41,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       
       localStorage.setItem('accessToken', response.accessToken);
       localStorage.setItem('refreshToken', response.refreshToken);
+      
+      // Generate E2E encryption keys if not exist
+      const existingKeys = CryptoService.getStoredKeys();
+      if (!existingKeys.publicKey || !existingKeys.privateKey) {
+        const keyPair = await CryptoService.generateKeyPair();
+        const publicKey = await CryptoService.exportPublicKey(keyPair.publicKey);
+        const privateKey = await CryptoService.exportPrivateKey(keyPair.privateKey);
+        CryptoService.storeKeys(publicKey, privateKey);
+        
+        // Update public key on server
+        try {
+          await userAPI.updateProfile({ publicKey });
+        } catch (err) {
+          console.error('Failed to update public key:', err);
+        }
+      }
       
       set({
         user: response.user,
